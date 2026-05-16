@@ -1,0 +1,25 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+.env
+.env.local
+*.log
+.DS_Store
+
+# Prisma / SQLite
+prisma/dev.db
+prisma/dev.db-journal
+prisma/migrations/
+
+# IDE
+.vscode/
+.idea/
+
+# Coverage
+coverage/
+
+# Uploads (kept local)
+public/uploads/*
+!public/uploads/.gitkeep

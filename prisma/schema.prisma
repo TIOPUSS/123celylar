@@ -1,0 +1,174 @@
+// Controle de Patrimônio - Schema
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Centro de Custo: Barco, Black, FL, Lacerda PF, etc.
+model CostCenter {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  color       String   @default("#3b82f6")
+  type        String   @default("misto") // "despesa" | "receita" | "misto"
+
+  // Módulos opcionais ligados por flag
+  hasMaintenance Boolean @default(false)
+  hasStock       Boolean @default(false)
+  hasAssets      Boolean @default(false)
+  hasTasks       Boolean @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  transactions Transaction[]
+  documents    Document[]
+  tasks        Task[]
+  maintenances Maintenance[]
+  stockItems   StockItem[]
+  assets       Asset[]
+}
+
+// Lançamentos: despesa ou receita
+model Transaction {
+  id           String   @id @default(cuid())
+  costCenterId String
+  costCenter   CostCenter @relation(fields: [costCenterId], references: [id], onDelete: Cascade)
+
+  kind         String   // "expense" | "revenue"
+  description  String
+  category     String?
+  amount       Float
+  dueDate      DateTime
+  paidDate     DateTime?
+  status       String   @default("pending") // "pending" | "paid" | "overdue"
+  recurring    Boolean  @default(false)
+  notes        String?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([costCenterId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+// Documentos com data de vencimento
+model Document {
+  id           String   @id @default(cuid())
+  costCenterId String?
+  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+
+  name         String
+  category     String?  // "seguro" | "vistoria" | "contrato" | "outro"
+  fileUrl      String?  // path em /public/uploads
+  fileName     String?
+  issueDate    DateTime?
+  expiresAt    DateTime?
+  reminderDays Int      @default(30)
+  notifyEmail  String?
+  notes        String?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([costCenterId])
+  @@index([expiresAt])
+}
+
+// Tarefas estilo Trello (checklist por centro de custo)
+model Task {
+  id           String   @id @default(cuid())
+  costCenterId String
+  costCenter   CostCenter @relation(fields: [costCenterId], references: [id], onDelete: Cascade)
+
+  title        String
+  description  String?
+  status       String   @default("todo") // "todo" | "doing" | "done"
+  priority     String   @default("normal") // "low" | "normal" | "high"
+  module       String   @default("geral") // "geral" | "manutencao" | "estoque" | "documento"
+  dueDate      DateTime?
+  position     Int      @default(0)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([costCenterId])
+  @@index([status])
+}
+
+// Manutenções programadas
+model Maintenance {
+  id            String   @id @default(cuid())
+  costCenterId  String
+  costCenter    CostCenter @relation(fields: [costCenterId], references: [id], onDelete: Cascade)
+
+  title         String
+  description   String?
+  scheduledDate DateTime
+  completedDate DateTime?
+  cost          Float    @default(0)
+  status        String   @default("scheduled") // "scheduled" | "in_progress" | "done" | "overdue"
+  provider      String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([costCenterId])
+}
+
+// Itens de estoque
+model StockItem {
+  id           String   @id @default(cuid())
+  costCenterId String
+  costCenter   CostCenter @relation(fields: [costCenterId], references: [id], onDelete: Cascade)
+
+  name         String
+  quantity     Float    @default(0)
+  unit         String   @default("un")
+  minQuantity  Float    @default(0)
+  location     String?
+  notes        String?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([costCenterId])
+}
+
+// Ativos / Patrimônio (imóveis da FL etc.)
+model Asset {
+  id              String   @id @default(cuid())
+  costCenterId    String
+  costCenter      CostCenter @relation(fields: [costCenterId], references: [id], onDelete: Cascade)
+
+  name            String
+  type            String   @default("imovel") // "imovel" | "veiculo" | "outro"
+  purchasePrice   Float    @default(0)
+  marketValue     Float    @default(0)
+  purchaseDate    DateTime?
+
+  installmentAmount   Float?
+  installmentsTotal   Int?
+  installmentsPaid    Int?
+  hasBalloon          Boolean @default(false)
+  balloonAmount       Float?
+  balloonDate         DateTime?
+
+  notes           String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([costCenterId])
+}
+
+// Configurações globais (e-mail destino dos alertas, etc.)
+model Setting {
+  key   String @id
+  value String
+}
